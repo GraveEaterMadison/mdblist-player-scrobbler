@@ -1,0 +1,8 @@
+# Keep your API key private. Never commit your real config.toml.
+api_key = "YOUR_MDBLIST_API_KEY"
+api_url = "https://api.mdblist.com"
+poll_interval_seconds = 5
+queue_interval_seconds = 60
+
+# Keep false until the official MDBList API is verified to support scrobbling.
+api_enabled = false
