@@ -1,55 +1,74 @@
 # MDBList Player Scrobbler
 
-Linux MDBList media scrobbler for VLC and MPV with playback tracking and offline queue.
+Native Rust Linux playback monitor for MPRIS-capable media players, with a durable SQLite event queue.
 
-> **Status: experimental / alpha.** The initial implementation is a prototype. Validate MDBList API behavior with a real account and test VLC/MPV MPRIS integration on your system before relying on it.
+> **Status: alpha / experimental.** The Rust player-monitoring and local queue are implemented as a native Rust foundation. MDBList's current public API has not yet been verified to expose a playback-scrobbling endpoint. Remote sync is therefore disabled by default; playback checkpoints are retained locally.
 
-## Features
+## Why Rust
 
-- Detects media playback through MPRIS using `playerctl`.
-- Supports VLC and MPV when their MPRIS interfaces are available.
-- Parses media titles from common filenames.
-- Stores pending scrobbles in a local SQLite queue for retry after network interruptions.
-- Includes a command-line entry point and a user systemd service template.
+- Native compiled executable; no Python runtime.
+- Direct MPRIS/D-Bus discovery through the Rust `mpris` crate; no `playerctl` subprocess polling.
+- SQLite WAL-backed local queue.
+- Configurable polling and checkpoint intervals.
+- systemd user-service template.
 
-## Requirements
+## Supported players
 
-- Linux desktop with an MPRIS-capable media player.
-- `playerctl` available on `PATH`.
-- Python 3.10 or newer.
-- An MDBList API key/token configured locally.
+Any player exposing MPRIS on the user's session D-Bus can be discovered. For MPV, install an MPRIS bridge such as `mpv-mpris`. VLC must have its MPRIS interface enabled. Player discovery is capability-based; it is not yet a guarantee that every VLC/MPV package exposes all metadata consistently.
 
-For MPV, install and enable an MPRIS integration such as `mpv-mpris`. VLC must expose its MPRIS interface on your desktop.
+## Build
 
-## Install
+Install Rust stable and the system D-Bus runtime/development components required by your distribution, then:
 
 ```bash
-python -m venv .venv
-. .venv/bin/activate
-pip install .
+cargo build --release
+cargo test
+cargo clippy --all-targets -- -D warnings
 ```
 
-Copy `config.example.json` to the application's configuration location and fill in your MDBList credentials. Keep credentials out of version control.
+The executable is `target/release/mdblist-scrobbler`.
 
-## Run
+## Configure
+
+Create `~/.config/mdblist-scrobbler/config.toml`:
+
+```toml
+api_key = "YOUR_MDBLIST_API_KEY"
+api_url = "https://api.mdblist.com"
+poll_interval_seconds = 5
+queue_interval_seconds = 60
+api_enabled = false
+```
+
+Keep the real key only in this local file. Do not commit it.
+
+Validate configuration:
 
 ```bash
-mdblist-scrobbler --help
+mdblist-scrobbler --check-config
 ```
 
-See the CLI help for the available initialization and run commands. The service template is in `systemd/mdblist-scrobbler.service`; review and adjust its paths and environment before installing it as a user service.
+The SQLite queue is stored under the user's local data directory at `mdblist-scrobbler/queue.sqlite3` by default.
 
-## Development
+## Remote API status
+
+The `ApiClient` isolates the remote transport, but `/scrobble` and Bearer-token authentication are provisional assumptions from the original prototype, **not verified MDBList API behavior**. `api_enabled` defaults to `false`. Do not enable it until official MDBList documentation or an API maintainer confirms the endpoint, authentication, request schema, and idempotency behavior. Until then the app can monitor MPRIS and retain checkpoints in SQLite without sending unverified requests.
+
+## systemd user service
+
+After installing the binary to `~/.local/bin/mdblist-scrobbler`, copy `systemd/mdblist-scrobbler.service` to `~/.config/systemd/user/`, then:
 
 ```bash
-pip install -e '.[dev]'
-pytest
+systemctl --user daemon-reload
+systemctl --user enable --now mdblist-scrobbler.service
+journalctl --user -u mdblist-scrobbler.service -f
 ```
 
-## Limitations and validation needed
+## Roadmap
 
-This is an early prototype, not a verified production scrobbler. The MDBList endpoint and request/response assumptions must be checked against current official API documentation and a real account. Player metadata, pause/seek behavior, duplicate prevention, queue recovery, and VLC/MPV behavior need end-to-end testing. Contributions and bug reports are welcome.
-
-## License
-
-No license has been selected yet. All rights are reserved unless and until a license is added by the repository owner.
+- Confirm MDBList playback/scrobble API support and implement the official contract.
+- Add reliable track/session transition handling and deduplication across restarts.
+- Add explicit movie/episode identification and metadata matching.
+- Add retry backoff, queue inspection, and safe queue pruning.
+- Test real VLC and MPV sessions across pause, seek, resume, and player restart.
+- Package for Arch Linux (PKGBUILD) and other distributions.
