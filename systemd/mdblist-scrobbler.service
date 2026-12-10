@@ -1,12 +1,12 @@
 [Unit]
-Description=MDBList Player Scrobbler
-After=graphical-session.target
+Description=MDBList Player Scrobbler (Rust)
+After=graphical-session.target dbus.service
 
 [Service]
 Type=simple
 ExecStart=%h/.local/bin/mdblist-scrobbler
 Restart=on-failure
-RestartSec=10
+RestartSec=5
 
 [Install]
 WantedBy=default.target
