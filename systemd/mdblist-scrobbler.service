@@ -1,0 +1,12 @@
+[Unit]
+Description=MDBList Player Scrobbler
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/mdblist-scrobbler
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
